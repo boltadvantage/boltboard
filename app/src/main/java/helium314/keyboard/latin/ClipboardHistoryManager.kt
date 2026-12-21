@@ -77,6 +77,8 @@ class ClipboardHistoryManager(
         val clipItem = clipData.getItemAt(0) ?: return
         val description = clipData.description ?: return
         val timeStamp = ClipboardManagerCompat.getClipTimestamp(clipData)
+        // BoltBoard: never keep clips that the source app marked as sensitive (passwords, keys) in history
+        if (ClipboardManagerCompat.getClipSensitivity(description) == true) return
 
         if (description.hasMimeType("text/*")) {
             val content = clipItem.coerceToText(latinIME)

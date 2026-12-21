@@ -13,6 +13,10 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WRITE_USER_DICTIONARY" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- BoltBoard: only used for GIF search (KLIPY) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- BoltBoard: built-in offline voice typing; audio stays on the device -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application android:label="@string/english_ime_name"
             android:name="helium314.keyboard.latin.App"
@@ -89,6 +93,23 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
         <activity android:name="helium314.keyboard.keyboard.emoji.EmojiSearchActivity" android:exported="false"
             android:theme="@style/TransparentActivityTheme" android:excludeFromRecents="true" android:noHistory="true"
             android:windowSoftInputMode="adjustResize|stateAlwaysVisible" android:configChanges="orientation|screenSize"/>
+
+        <activity android:name="helium314.keyboard.keyboard.gif.GifSearchActivity" android:exported="false"
+            android:theme="@style/TransparentActivityTheme" android:excludeFromRecents="true" android:noHistory="true"
+            android:windowSoftInputMode="adjustResize|stateAlwaysVisible" android:configChanges="orientation|screenSize"/>
+
+        <activity android:name="helium314.keyboard.latin.voice.VoiceSetupActivity" android:exported="false"
+            android:excludeFromRecents="true" android:theme="@style/platformActivityTheme"/>
+
+        <provider android:name="helium314.keyboard.keyboard.gif.GifFileProvider"
+            android:authorities="${applicationId}.gifprovider"
+            android:enabled="true"
+            android:grantUriPermissions="true"
+            android:exported="false">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/gif_paths"/>
+        </provider>
 
         <!-- Broadcast receivers -->
         <receiver android:name="SystemBroadcastReceiver"

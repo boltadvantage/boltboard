@@ -128,6 +128,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         LinearLayout.LayoutParams.MATCH_PARENT
     )
 
+    // BoltBoard: toolbar keys share the width evenly (Gboard style) instead of being packed to one side
+    // (base width keeps keys from squashing if the user enables many: the toolbar then scrolls as before)
+    private val evenToolbarKeyLayoutParams = LinearLayout.LayoutParams(
+        resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width),
+        LinearLayout.LayoutParams.MATCH_PARENT, 1f
+    )
+
     init {
         val colors = Settings.getValues().mColors
 
@@ -155,7 +162,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         // toolbar keys setup (no need to hide them any more when locked, because then suggestion strip is gone anyway
         for (key in getEnabledToolbarKeys(context.prefs())) {
             val button = createToolbarKey(context, key)
-            button.layoutParams = toolbarKeyLayoutParams
+            button.layoutParams = evenToolbarKeyLayoutParams
             setupKey(button, colors)
             toolbar.addView(button)
         }

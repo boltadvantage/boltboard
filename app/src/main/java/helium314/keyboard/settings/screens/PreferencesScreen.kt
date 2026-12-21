@@ -43,6 +43,10 @@ fun PreferencesScreen(
         Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
     val clipboardHistoryEnabled = prefs.getBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, Defaults.PREF_ENABLE_CLIPBOARD_HISTORY)
     val items = listOf(
+        R.string.boltboard_gifs_category,
+        Settings.PREF_KLIPY_API_KEY,
+        R.string.boltboard_voice_setup_title,
+        "boltboard_voice_setup",
         R.string.settings_category_input,
         Settings.PREF_SHOW_HINTS,
         if (prefs.getBoolean(Settings.PREF_SHOW_HINTS, Defaults.PREF_SHOW_HINTS))
@@ -92,6 +96,15 @@ fun PreferencesScreen(
 }
 
 fun createPreferencesSettings(context: Context) = listOf(
+    Setting(context, "boltboard_voice_setup", R.string.boltboard_voice_setup_title, R.string.boltboard_voice_setup_summary) {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        helium314.keyboard.settings.preferences.Preference(name = it.title, description = it.description, onClick = {
+            ctx.startActivity(android.content.Intent(ctx, helium314.keyboard.latin.voice.VoiceSetupActivity::class.java))
+        })
+    },
+    Setting(context, Settings.PREF_KLIPY_API_KEY, R.string.boltboard_klipy_key) {
+        helium314.keyboard.settings.preferences.KlipyKeyPreference(it)
+    },
     Setting(context, Settings.PREF_SAVE_SUBTYPE_PER_APP, R.string.save_subtype_per_app) {
         SwitchPreference(it, Defaults.PREF_SAVE_SUBTYPE_PER_APP)
     },

@@ -137,6 +137,8 @@ public class LatinIME extends InputMethodService implements
     private GestureConsumer mGestureConsumer = GestureConsumer.NULL_GESTURE_CONSUMER;
 
     private final ClipboardHistoryManager mClipboardHistoryManager = new ClipboardHistoryManager(this);
+    // BoltBoard: built-in offline voice typing
+    private final helium314.keyboard.latin.voice.VoiceInput mVoiceInput = new helium314.keyboard.latin.voice.VoiceInput(this);
 
     public static final class UIHandler extends LeakGuardHandlerWrapper<LatinIME> {
         private static final int MSG_UPDATE_SHIFT_STATE = 0;
@@ -614,6 +616,8 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        mVoiceInput.cancel();
+        helium314.keyboard.latin.voice.VoiceEngine.INSTANCE.release();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
         mSettings.onDestroy();
@@ -708,6 +712,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onFinishInputView(final boolean finishingInput) {
         StatsUtils.onFinishInputView();
+        mVoiceInput.cancel();
         mHandler.onFinishInputView(finishingInput);
         mStatsUtilsManager.onFinishInputView();
         mGestureConsumer = GestureConsumer.NULL_GESTURE_CONSUMER;
@@ -929,6 +934,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onWindowHidden() {
         super.onWindowHidden();
+        mVoiceInput.cancel();
         Log.i(TAG, "onWindowHidden");
         closeMainKeyboard();
         clearNavigationBarColor();
@@ -1244,7 +1250,9 @@ public class LatinIME extends InputMethodService implements
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
-            mRichImm.switchToShortcutIme(this);
+            // BoltBoard: built-in offline voice typing instead of switching to another voice IME
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) mVoiceInput.start();
+            else mRichImm.switchToShortcutIme(this);
         }
         InputTransaction completeInputTransaction =
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
@@ -1541,6 +1549,21 @@ public class LatinIME extends InputMethodService implements
         Log.d(EmojiSearchActivityKt.TAG, "before activity launch");
         startActivity(new Intent().setClass(this, EmojiSearchActivity.class)
                           .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+    }
+
+    /** BoltBoard: open the Klipy GIF picker above the keyboard */
+    // BoltBoard: used by voice input (in another package)
+    public void voiceFinishComposing() {
+        mInputLogic.finishInput();
+    }
+
+    public int voiceCodePointBeforeCursor() {
+        return mInputLogic.mConnection.getCodePointBeforeCursor();
+    }
+
+    public void launchGifSearch() {
+        startActivity(new Intent().setClass(this, helium314.keyboard.keyboard.gif.GifSearchActivity.class)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
     }
 
     public boolean isEmojiSearch() {

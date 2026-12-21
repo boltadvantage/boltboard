@@ -79,7 +79,7 @@ fun <T: Any> ReorderDialog(
                                 Icon(
                                     painterResource(R.drawable.ic_drag_indicator),
                                     "Reorder",
-                                    Modifier.padding(end = 6.dp),
+                                    Modifier.draggableHandle().padding(end = 6.dp), // BoltBoard: drag right away from the handle
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                displayItem(item)

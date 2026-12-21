@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -76,6 +79,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import helium314.keyboard.keyboard.Key
 import helium314.keyboard.keyboard.KeyboardElement
+import helium314.keyboard.keyboard.gif.RecentSearchChips
+import helium314.keyboard.keyboard.gif.RecentSearches
 import helium314.keyboard.keyboard.KeyboardLayoutSet
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.KeyboardTheme
@@ -173,7 +178,7 @@ class EmojiSearchActivity : ComponentActivity() {
                             heightDp = with(localDensity) { it.size.height.toDp() }
                         }) {
                         val fontFamily = remember { KeyboardTypeface.customFontFamily() }
-                        Row(modifier = Modifier.fillMaxWidth().height(30.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { cancel() }) {
                                 Icon(painter = painterResource(R.drawable.ic_arrow_back),
                                     stringResource(R.string.spoken_description_action_previous),
@@ -189,13 +194,24 @@ class EmojiSearchActivity : ComponentActivity() {
                         }
                         val focusRequester = remember { FocusRequester() }
                         var text by remember { mutableStateOf(TextFieldValue(searchText, selection = TextRange(searchText.length))) }
+                        var recents by remember { mutableStateOf(RecentSearches.get(this@EmojiSearchActivity, RecentSearches.EMOJI)) }
+                        if (text.text.isEmpty()) // BoltBoard: recent searches
+                            RecentSearchChips(recents, Color(colors.get(ColorType.KEY_BACKGROUND)), Color(colors.get(ColorType.KEY_TEXT)),
+                                fontFamily, onSelect = {
+                                    text = TextFieldValue(it, TextRange(it.length))
+                                    search(it)
+                                }, onRemove = {
+                                    RecentSearches.remove(this@EmojiSearchActivity, RecentSearches.EMOJI, it)
+                                    recents = RecentSearches.get(this@EmojiSearchActivity, RecentSearches.EMOJI)
+                                })
                         val textFieldColors = TextFieldDefaults.colors().copy(
-                            unfocusedContainerColor = Color(colors.get(ColorType.EMOJI_SEARCH_BACKGROUND)),
+                            unfocusedContainerColor = Color(colors.get(ColorType.KEY_BACKGROUND)), // BoltBoard: pill like Gboard
+                            unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent,
                             unfocusedTextColor = Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)),
                             cursorColor = Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)),
                             unfocusedLeadingIconColor = Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)),
                             unfocusedTrailingIconColor = Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)),
-                            unfocusedPlaceholderColor = lerp(Color(colors.get(ColorType.EMOJI_SEARCH_BACKGROUND)),
+                            unfocusedPlaceholderColor = lerp(Color(colors.get(ColorType.KEY_BACKGROUND)),
                                 Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)), 0.5f))
                         CompositionLocalProvider(
                             LocalTextSelectionColors provides textFieldColors.textSelectionColors,
@@ -203,7 +219,7 @@ class EmojiSearchActivity : ComponentActivity() {
                         ) {
                             BasicTextField(
                                 value = text,
-                                modifier = Modifier.fillMaxWidth().heightIn(20.dp, 30.dp).focusRequester(focusRequester),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).clip(RoundedCornerShape(24.dp)).heightIn(40.dp, 44.dp).focusRequester(focusRequester),
                                 textStyle = TextStyle(fontFamily = fontFamily, textDirection = TextDirection.Content, color = textFieldColors.unfocusedTextColor),
                                 onValueChange = {
                                     text = it
@@ -228,7 +244,7 @@ class EmojiSearchActivity : ComponentActivity() {
                                      * This is the reason for not using [androidx.compose.material3.TextField],
                                      * which uses [TextFieldDefaults.contentPaddingWithoutLabel]
                                      */
-                                    contentPadding = PaddingValues(2.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
                                     visualTransformation = VisualTransformation.None,
                                     innerTextField = it,
                                     placeholder = { Text(stringResource(R.string.search_field_placeholder), fontFamily = fontFamily) },
@@ -275,6 +291,7 @@ class EmojiSearchActivity : ComponentActivity() {
             val emoji = getEmoji(it) ?: return@let
             intent.putExtra(EMOJI_KEY, emoji)
             RecentEmojis.add(emoji)
+            RecentSearches.add(this, RecentSearches.EMOJI, searchText) // BoltBoard
         }
         sendBroadcast(intent)
         super.onStop()
@@ -400,7 +417,7 @@ class EmojiSearchActivity : ComponentActivity() {
             dictionaryFacilitator = null
         }
 
-        private fun encodePrivateImeOptions(privateImeOptions: PrivateImeOptions) =
+        fun encodePrivateImeOptions(privateImeOptions: PrivateImeOptions) = // BoltBoard: public, also used by GifSearchActivity
             "$PRIVATE_IME_OPTIONS_PREFIX.${privateImeOptions.height},"
 
         private fun initDictionaryFacilitator(context: Context) {

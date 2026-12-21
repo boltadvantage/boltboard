@@ -112,7 +112,12 @@ object DictionaryInfoUtils {
 
     @JvmStatic
     fun getCachedDictForLocaleAndType(locale: Locale, type: String, context: Context): File? =
-        getCachedDictsForLocale(locale, context).firstOrNull { it.name.substringBefore("_") == type }
+        // BoltBoard: also match dicts extracted from assets (named "<type>.dict", e.g. the bundled emoji dict),
+        // preferring user-added ones ("<type>_<suffix>.dict")
+        getCachedDictsForLocale(locale, context)
+            .filter { it.name.substringBefore("_").substringBefore(".") == type }
+            .sortedBy { !it.name.endsWith(USER_DICTIONARY_SUFFIX) }
+            .firstOrNull()
 
     fun getCachedDictsForLocale(locale: Locale, context: Context) =
         getCacheDirectoryForLocale(locale, context)?.let { File(it).listFiles() }.orEmpty()

@@ -32,7 +32,7 @@
     <fraction name="config_key_letter_ratio_holo">65%</fraction>
     <fraction name="config_key_letter_ratio_lxx">65%</fraction>
     <fraction name="config_key_large_letter_ratio_holo">74%</fraction>
-    <fraction name="config_key_large_letter_ratio_lxx">90%</fraction>
+    <fraction name="config_key_large_letter_ratio_lxx">72%</fraction><!-- BoltBoard: was 90%; letters are 65% in landscape -->
     <fraction name="config_key_label_ratio_holo">40%</fraction>
     <fraction name="config_key_label_ratio_lxx">40%</fraction>
     <fraction name="config_key_hint_letter_ratio_holo">30%</fraction>

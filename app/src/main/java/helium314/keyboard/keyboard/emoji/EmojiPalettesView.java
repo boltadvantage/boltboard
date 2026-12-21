@@ -20,6 +20,11 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.util.TypedValue;
+import android.view.Gravity;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -50,6 +55,7 @@ import helium314.keyboard.latin.common.Colors;
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.settings.SettingsValues;
 import helium314.keyboard.latin.utils.ResourceUtils;
+import helium314.keyboard.latin.dictionary.DictionaryInfoUtils;
 
 import static helium314.keyboard.latin.common.Constants.NOT_A_COORDINATE;
 
@@ -66,125 +72,143 @@ import static helium314.keyboard.latin.common.Constants.NOT_A_COORDINATE;
  */
 public final class EmojiPalettesView extends LinearLayout
         implements View.OnClickListener, EmojiViewCallback {
-    private static final class PagerViewHolder extends RecyclerView.ViewHolder {
-        private long mCategoryId;
+    // BoltBoard: Gboard-style emoji list. Instead of one horizontally swiped page per category,
+    // all categories are in a single vertical list: [header, page, page, ..., header, page, ...].
+    // "Pages" are the existing chunks of a few emoji rows (DynamicGridKeyboard).
+    private static final int VIEW_TYPE_HEADER = 0;
+    private static final int VIEW_TYPE_PAGE = 1;
 
-        private PagerViewHolder(View itemView) {
-            super(itemView);
-        }
+    private static final class EmojiPageHolder extends RecyclerView.ViewHolder {
+        private EmojiPageHolder(View itemView) { super(itemView); }
     }
 
-    private final class PagerAdapter extends RecyclerView.Adapter<PagerViewHolder> {
-        private boolean mInitialized;
-        private final Map<Integer, RecyclerView> mViews = new HashMap<>(mEmojiCategory.getShownCategories().size());
+    private final class ContinuousEmojiAdapter extends RecyclerView.Adapter<EmojiPageHolder> {
+        /** items: {viewType, category ordinal, page id} */
+        private final java.util.ArrayList<int[]> mItems = new java.util.ArrayList<>();
+        private final Map<Integer, Integer> mHeaderPositions = new HashMap<>();
 
-        private PagerAdapter(ViewPager2 pager) {
-            setHasStableIds(true);
-            pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
-                @Override
-                public void onPageSelected(int position) {
-                    var categoryId = (int) getItemId(position);
-                    setCurrentCategory(EmojiCategory.Category.getEntries().get(categoryId), false);
-                    var recyclerView = mViews.get(position);
-                    if (recyclerView != null) {
-                        updateState(recyclerView, categoryId);
-                    }
-                }
-            });
+        void rebuild() {
+            mItems.clear();
+            mHeaderPositions.clear();
+            for (EmojiCategory.CategoryProperties props : mEmojiCategory.getShownCategories()) {
+                final EmojiCategory.Category category = props.getCategory();
+                mHeaderPositions.put(category.ordinal(), mItems.size());
+                mItems.add(new int[] { VIEW_TYPE_HEADER, category.ordinal(), 0 });
+                final int pages = mEmojiCategory.getCategoryPageCount(category);
+                for (int i = 0; i < pages; i++)
+                    mItems.add(new int[] { VIEW_TYPE_PAGE, category.ordinal(), i });
+            }
+            notifyDataSetChanged();
+        }
+
+        int getHeaderPosition(EmojiCategory.Category category) {
+            final Integer pos = mHeaderPositions.get(category.ordinal());
+            return pos == null ? 0 : pos;
+        }
+
+        EmojiCategory.Category getCategoryAt(int position) {
+            if (position < 0 || position >= mItems.size()) return null;
+            return EmojiCategory.Category.getEntries().get(mItems.get(position)[1]);
+        }
+
+        void notifyRecentsChanged() {
+            final int header = getHeaderPosition(EmojiCategory.Category.RECENTS);
+            notifyItemRangeChanged(header, 2); // header (may need to be shown/hidden) and the single recents page
         }
 
         @Override
-        public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
-            recyclerView.setItemViewCacheSize(mEmojiCategory.getShownCategories().size());
+        public int getItemViewType(int position) {
+            return mItems.get(position)[0];
         }
 
         @NonNull
         @Override
-        public PagerViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            var view = LayoutInflater.from(parent.getContext()).inflate(R.layout.emoji_category_view, parent, false);
-            var viewHolder = new PagerViewHolder(view);
-            var emojiRecyclerView = getRecyclerView(view);
-
-            emojiRecyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
-                @Override
-                public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
-                    super.onScrollStateChanged(recyclerView, newState);
-                    // Ignore this message. Only want the actual page selected.
-                }
-
-                @Override
-                public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-                    updateState(recyclerView, viewHolder.mCategoryId);
-                }
-            });
-
-            emojiRecyclerView.setPersistentDrawingCache(PERSISTENT_NO_CACHE);
-            return viewHolder;
+        public EmojiPageHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            if (viewType == VIEW_TYPE_HEADER) {
+                final float density = getResources().getDisplayMetrics().density;
+                final TextView header = new TextView(parent.getContext());
+                header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                header.setTextColor(mColors.get(ColorType.EMOJI_CATEGORY));
+                header.setPadding((int) (12 * density), (int) (10 * density), (int) (12 * density), (int) (4 * density));
+                header.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                return new EmojiPageHolder(header);
+            }
+            final EmojiPageKeyboardView keyboardView = (EmojiPageKeyboardView) LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.emoji_keyboard_page, parent, false);
+            keyboardView.setEmojiViewCallback(EmojiPalettesView.this);
+            return new EmojiPageHolder(keyboardView);
         }
 
         @Override
-        public void onBindViewHolder(PagerViewHolder holder, int position) {
-            holder.mCategoryId = getItemId(position);
-            var recyclerView = getRecyclerView(holder.itemView);
-            mViews.put(position, recyclerView);
-            recyclerView.setAdapter(new EmojiPalettesAdapter(
-                mEmojiCategory,
-                EmojiCategory.Category.getEntries().get((int) holder.mCategoryId),
-                EmojiPalettesView.this
-            ));
+        public void onBindViewHolder(@NonNull EmojiPageHolder holder, int position) {
+            final int[] item = mItems.get(position);
+            final EmojiCategory.Category category = EmojiCategory.Category.getEntries().get(item[1]);
+            if (item[0] == VIEW_TYPE_HEADER) {
+                final TextView header = (TextView) holder.itemView;
+                header.setText(sectionTitle(category));
+                // like Gboard: no "recent" section at all while there are no recent emojis
+                final boolean hide = category == EmojiCategory.Category.RECENTS && getRecentsKeyboard().getSortedKeys().isEmpty();
+                header.setVisibility(hide ? View.GONE : View.VISIBLE);
+                final ViewGroup.LayoutParams lp = header.getLayoutParams();
+                lp.height = hide ? 0 : ViewGroup.LayoutParams.WRAP_CONTENT;
+                header.setLayoutParams(lp);
+                return;
+            }
+            final EmojiPageKeyboardView keyboardView = (EmojiPageKeyboardView) holder.itemView;
+            keyboardView.setKeyboard(mEmojiCategory.getKeyboardFromAdapterPosition(category, item[2]));
+        }
 
-            if (! mInitialized) {
-                recyclerView.scrollToPosition(mEmojiCategory.getCurrentCategoryPageId());
-                mInitialized = true;
+        @Override
+        public void onViewDetachedFromWindow(@NonNull EmojiPageHolder holder) {
+            if (!(holder.itemView instanceof EmojiPageKeyboardView keyboardView)) return;
+            keyboardView.releaseCurrentKey(false);
+            keyboardView.deallocateMemory();
+            final int pos = holder.getBindingAdapterPosition();
+            if (getCategoryAt(pos) == EmojiCategory.Category.RECENTS) {
+                // recents scrolled out of view: now it's fine to move recent emojis around
+                getRecentsKeyboard().flushPendingRecentKeys();
+                mPager.post(this::notifyRecentsChanged);
             }
         }
 
         @Override
         public int getItemCount() {
-            return mEmojiCategory.getShownCategories().size();
+            return mItems.size();
         }
+    }
 
-        @Override
-        public void onViewDetachedFromWindow(PagerViewHolder holder) {
-            if (holder.mCategoryId == EmojiCategory.Category.RECENTS.ordinal()) {
-                // Needs to save pending updates for recent keys when we get out of the recents
-                // category because we don't want to move the recent emojis around while the user
-                // is in the recents category.
-                getRecentsKeyboard().flushPendingRecentKeys();
-                getRecyclerView(holder.itemView).getAdapter().notifyDataSetChanged();
-            }
-        }
+    private String sectionTitle(EmojiCategory.Category category) {
+        final int res = switch (category) {
+            case RECENTS -> R.string.boltboard_emoji_section_recents;
+            case SMILEYS -> R.string.boltboard_emoji_section_smileys;
+            case PEOPLE -> R.string.boltboard_emoji_section_people;
+            case NATURE -> R.string.boltboard_emoji_section_nature;
+            case FOOD -> R.string.boltboard_emoji_section_food;
+            case TRAVEL_PLACES -> R.string.boltboard_emoji_section_travel_places;
+            case ACTIVITIES -> R.string.boltboard_emoji_section_activities;
+            case OBJECTS -> R.string.boltboard_emoji_section_objects;
+            case SYMBOLS -> R.string.boltboard_emoji_section_symbols;
+            case FLAGS -> R.string.boltboard_emoji_section_flags;
+            case EMOTICONS -> R.string.boltboard_emoji_section_emoticons;
+        };
+        return getContext().getString(res);
+    }
 
-        @Override
-        public long getItemId(int position) {
-            return mEmojiCategory.getShownCategories().get(position).getCategory().ordinal();
-        }
+    private ContinuousEmojiAdapter mAdapter;
+    private LinearLayoutManager mLayoutManager;
 
-        private static RecyclerView getRecyclerView(View view) {
-            return view.findViewById(R.id.emoji_keyboard_list);
-        }
-
-        private void updateState(@NonNull RecyclerView recyclerView, long categoryId) {
-            if (categoryId != mEmojiCategory.getCurrentCategory().ordinal()) {
-                return;
-            }
-
-            final int offset = recyclerView.computeVerticalScrollOffset();
-            final int extent = recyclerView.computeVerticalScrollExtent();
-            final int range = recyclerView.computeVerticalScrollRange();
-            final float percentage = offset / (float) (range - extent);
-
-            final int currentCategorySize = mEmojiCategory.getCurrentCategoryPageCount();
-            final int a = (int) (percentage * currentCategorySize);
-            final float b = percentage * currentCategorySize - a;
-            mEmojiCategoryPageIndicatorView.setCategoryPageId(currentCategorySize, a, b);
-
-            LinearLayoutManager layoutManager = (LinearLayoutManager) recyclerView.getLayoutManager();
-            final int firstCompleteVisibleBoard = layoutManager.findFirstCompletelyVisibleItemPosition();
-            final int firstVisibleBoard = layoutManager.findFirstVisibleItemPosition();
-            mEmojiCategory.setCurrentCategoryPageId(
-                    firstCompleteVisibleBoard > 0 ? firstCompleteVisibleBoard : firstVisibleBoard);
-        }
+    /** highlight the tab of the category currently at the top of the list, without scrolling */
+    private void onListScrolled() {
+        final int first = mLayoutManager.findFirstVisibleItemPosition();
+        if (first == RecyclerView.NO_POSITION) return;
+        // prefer the first item that is mostly visible, so a nearly scrolled-out header doesn't win
+        final View firstView = mLayoutManager.findViewByPosition(first);
+        int pos = first;
+        if (firstView != null && firstView.getBottom() < firstView.getHeight() / 2)
+            pos = first + 1;
+        final EmojiCategory.Category category = mAdapter.getCategoryAt(pos);
+        if (category != null && category != mEmojiCategory.getCurrentCategory())
+            highlightCategory(category);
     }
 
     private static SingleDictionaryFacilitator sDictionaryFacilitator;
@@ -196,7 +220,7 @@ public final class EmojiPalettesView extends LinearLayout
     private EmojiCategoryPageIndicatorView mEmojiCategoryPageIndicatorView;
     private KeyboardActionListener mKeyboardActionListener = KeyboardActionListener.EMPTY_LISTENER;
     private final EmojiCategory mEmojiCategory;
-    private ViewPager2 mPager;
+    private RecyclerView mPager; // BoltBoard: single vertical list of all emoji categories
 
     public EmojiPalettesView(final Context context, final AttributeSet attrs) {
         this(context, attrs, R.attr.emojiPalettesViewStyle);
@@ -227,6 +251,7 @@ public final class EmojiPalettesView extends LinearLayout
         final int width = ResourceUtils.getKeyboardWidth(getContext(), Settings.getValues())
                 + getPaddingLeft() + getPaddingRight();
         final int height = ResourceUtils.getSecondaryKeyboardHeight(res, Settings.getValues())
+                + EmojiLayoutParams.extraPanelHeight(res) // BoltBoard: taller panel
                 + getPaddingTop() + getPaddingBottom();
         mEmojiCategoryPageIndicatorView.mWidth = width;
         setMeasuredDimension(width, height);
@@ -253,22 +278,112 @@ public final class EmojiPalettesView extends LinearLayout
         }
     }
 
+    // BoltBoard: Gboard-style "Search" pill at the start of the emoji category strip
+    private TextView mSearchPill;
+
+    private void addSearchPill(LinearLayout host) {
+        final Context context = getContext();
+        final float density = getResources().getDisplayMetrics().density;
+        final int textColor = mColors.get(ColorType.EMOJI_SEARCH_TEXT);
+        final TextView pill = new TextView(context);
+        pill.setText(R.string.boltboard_search_emoji_short);
+        pill.setTextColor(textColor);
+        pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setSingleLine(true);
+        final Drawable icon = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.sym_keyboard_search_rounded);
+        if (icon != null) {
+            icon.mutate().setTint(textColor);
+            final int iconSize = (int) (18 * density);
+            icon.setBounds(0, 0, iconSize, iconSize);
+            pill.setCompoundDrawables(icon, null, null, null);
+            pill.setCompoundDrawablePadding((int) (6 * density));
+        }
+        final GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(100 * density);
+        bg.setColor(mColors.get(ColorType.EMOJI_SEARCH_BACKGROUND));
+        pill.setBackground(bg);
+        pill.setPadding((int) (12 * density), 0, (int) (18 * density), 0);
+        final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        final int margin = (int) (6 * density);
+        lp.setMargins(margin, margin, margin, margin);
+        pill.setLayoutParams(lp);
+        pill.setContentDescription(context.getString(R.string.boltboard_search_emoji));
+        pill.setOnClickListener(v -> {
+            AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS);
+            mKeyboardActionListener.onCodeInput(KeyCode.EMOJI_SEARCH, NOT_A_COORDINATE, NOT_A_COORDINATE, false);
+        });
+        host.addView(pill);
+        mSearchPill = pill;
+    }
+
+    private void addGifPill(LinearLayout host) {
+        final float density = getResources().getDisplayMetrics().density;
+        final TextView pill = new TextView(getContext());
+        pill.setText(R.string.gif);
+        pill.setTextColor(mColors.get(ColorType.EMOJI_SEARCH_TEXT));
+        pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        pill.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        pill.setGravity(Gravity.CENTER);
+        final GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(100 * density);
+        bg.setColor(mColors.get(ColorType.EMOJI_SEARCH_BACKGROUND));
+        pill.setBackground(bg);
+        pill.setPadding((int) (12 * density), 0, (int) (12 * density), 0);
+        final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        final int margin = (int) (6 * density);
+        lp.setMargins(0, margin, margin, margin);
+        pill.setLayoutParams(lp);
+        pill.setOnClickListener(v -> {
+            AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS);
+            mKeyboardActionListener.onCodeInput(KeyCode.GIF_SEARCH, NOT_A_COORDINATE, NOT_A_COORDINATE, false);
+        });
+        host.addView(pill);
+    }
+
+    /** search only works if an emoji dictionary is available for one of the enabled languages */
+    private void updateSearchPillVisibility() {
+        if (mSearchPill == null) return;
+        final SettingsValues sv = Settings.getValues();
+        final java.util.List<java.util.Locale> dictLocales = DictionaryInfoUtils.INSTANCE.getLocalesWithEmojiDicts(getContext());
+        boolean available = dictLocales.contains(sv.mLocale);
+        for (java.util.Locale l : sv.mSecondaryLocales) available |= dictLocales.contains(l);
+        mSearchPill.setVisibility(available ? View.VISIBLE : View.GONE);
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     public void initialize() { // needs to be delayed for access to EmojiTabStrip, which is not a child of this view
         if (initialized) return;
         mEmojiCategory.initialize();
         mTabStrip = (LinearLayout) KeyboardSwitcher.getInstance().getEmojiTabStrip();
         if (Settings.getValues().isSecondaryStripVisible()) {
+            addSearchPill(mTabStrip);
+            addGifPill(mTabStrip);
             for (EmojiCategory.CategoryProperties properties : mEmojiCategory.getShownCategories()) {
                 addTab(mTabStrip, properties.getCategory());
             }
         }
 
         mPager = findViewById(R.id.emoji_pager);
-        mPager.setAdapter(new PagerAdapter(mPager));
+        mLayoutManager = new LinearLayoutManager(getContext(), RecyclerView.VERTICAL, false);
+        mPager.setLayoutManager(mLayoutManager);
+        mAdapter = new ContinuousEmojiAdapter();
+        mPager.setAdapter(mAdapter);
+        mPager.setItemAnimator(null); // avoid flicker when recents are updated
+        mPager.setPersistentDrawingCache(PERSISTENT_NO_CACHE);
+        mPager.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                onListScrolled();
+            }
+        });
+        mAdapter.rebuild();
         mEmojiLayoutParams.setEmojiListProperties(mPager);
         mEmojiCategoryPageIndicatorView = findViewById(R.id.emoji_category_page_id_view);
         mEmojiLayoutParams.setCategoryPageIdViewProperties(mEmojiCategoryPageIndicatorView);
+        mEmojiCategoryPageIndicatorView.setVisibility(View.GONE); // no pages any more
         setCurrentCategory(mEmojiCategory.getCurrentCategory(), true);
         mEmojiCategoryPageIndicatorView.setColors(mColors.get(ColorType.EMOJI_CATEGORY_SELECTED), mColors.get(ColorType.STRIP_BACKGROUND));
         initialized = true;
@@ -284,7 +399,7 @@ public final class EmojiPalettesView extends LinearLayout
         final Object tag = v.getTag();
         if (tag instanceof EmojiCategory.Category category) {
             AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS);
-            if (category != mEmojiCategory.getCurrentCategory()) {
+            {
                 setCurrentCategory(category, false);
                 updateEmojiCategoryPageIdView();
             }
@@ -332,7 +447,7 @@ public final class EmojiPalettesView extends LinearLayout
         if (RecentEmojis.get().isEmpty()) return;
         RecentEmojis.clear();
         getRecentsKeyboard().removeAllKeys();
-        mPager.getAdapter().notifyItemChanged(mEmojiCategory.getRecentTabId());
+        mAdapter.notifyRecentsChanged();
         KeyboardSwitcher.getInstance().showToast(getResources().getString(R.string.recent_emojis_cleared), true);
     }
 
@@ -365,6 +480,14 @@ public final class EmojiPalettesView extends LinearLayout
         params.updateParams(mEmojiLayoutParams.getBottomRowKeyboardHeight(), keyVisualAttr);
         new EmojiLayoutParams(getResources()).setEmojiListProperties(mPager); // necessary when floating
         mEmojiCategory.reloadRecents(); // in case recents changed from outside emoji keyboards
+        // BoltBoard: like Gboard, always open at the top: recent emojis if there are any, else smileys
+        mAdapter.rebuild();
+        setCurrentCategory(getRecentsKeyboard().getSortedKeys().isEmpty()
+                ? EmojiCategory.Category.SMILEYS : EmojiCategory.Category.RECENTS, true);
+        updateSearchPillVisibility();
+        // BoltBoard: this view is inflated lazily and may have missed the last insets dispatch,
+        // which left the bottom row under the navigation bar buttons -> request insets again
+        requestApplyInsets();
         setupSidePadding();
         initDictionaryFacilitator();
     }
@@ -379,7 +502,7 @@ public final class EmojiPalettesView extends LinearLayout
             return;
         }
         getRecentsKeyboard().addKeyFirst(key);
-        mPager.getAdapter().notifyItemChanged(mEmojiCategory.getRecentTabId());
+        mAdapter.notifyRecentsChanged();
     }
 
     private void setupBottomRowKeyboard(EditorInfo editorInfo, KeyboardActionListener keyboardActionListener) {
@@ -438,26 +561,32 @@ public final class EmojiPalettesView extends LinearLayout
                 mEmojiCategory.getCurrentCategoryPageId(), 0.0f);
     }
 
+    /** jump the list to the start of [category] and highlight its tab */
     private void setCurrentCategory(EmojiCategory.Category category, boolean initial) {
-        EmojiCategory.Category oldCategory = mEmojiCategory.getCurrentCategory();
-        if (initial || oldCategory != category) {
-            mEmojiCategory.setCurrentCategory(category);
+        highlightCategory(category);
+        final int position = mAdapter.getHeaderPosition(category);
+        if (initial || isAnimationsDisabled()) {
+            mLayoutManager.scrollToPositionWithOffset(position, 0);
+        } else {
+            final androidx.recyclerview.widget.LinearSmoothScroller scroller =
+                    new androidx.recyclerview.widget.LinearSmoothScroller(getContext()) {
+                        @Override protected int getVerticalSnapPreference() { return SNAP_TO_START; }
+                    };
+            scroller.setTargetPosition(position);
+            mLayoutManager.startSmoothScroll(scroller);
+        }
+    }
 
-            if (mPager.getScrollState() != ViewPager2.SCROLL_STATE_DRAGGING) {
-                // Not swiping
-                mPager.setCurrentItem(mEmojiCategory.getTabIdFromCategoryId(
-                                mEmojiCategory.getCurrentCategory()), ! initial && ! isAnimationsDisabled());
-            }
-
-            if (Settings.getValues().isSecondaryStripVisible()) {
-                View old = mTabStrip.findViewWithTag(oldCategory);
-                View current = mTabStrip.findViewWithTag(category);
-
-                if (old instanceof ImageView)
-                    Settings.getValues().mColors.setColor((ImageView) old, ColorType.EMOJI_CATEGORY);
-                if (current instanceof ImageView)
-                    Settings.getValues().mColors.setColor((ImageView) current, ColorType.EMOJI_CATEGORY_SELECTED);
-            }
+    private void highlightCategory(EmojiCategory.Category category) {
+        final EmojiCategory.Category oldCategory = mEmojiCategory.getCurrentCategory();
+        mEmojiCategory.setCurrentCategory(category);
+        if (Settings.getValues().isSecondaryStripVisible() && mTabStrip != null) {
+            final View old = mTabStrip.findViewWithTag(oldCategory);
+            final View current = mTabStrip.findViewWithTag(category);
+            if (old instanceof ImageView)
+                Settings.getValues().mColors.setColor((ImageView) old, ColorType.EMOJI_CATEGORY);
+            if (current instanceof ImageView)
+                Settings.getValues().mColors.setColor((ImageView) current, ColorType.EMOJI_CATEGORY_SELECTED);
         }
     }
 
@@ -472,7 +601,7 @@ public final class EmojiPalettesView extends LinearLayout
         }
 
         mEmojiCategory.clearKeyboardCache();
-        mPager.getAdapter().notifyDataSetChanged();
+        mAdapter.rebuild();
         closeDictionaryFacilitator();
     }
 

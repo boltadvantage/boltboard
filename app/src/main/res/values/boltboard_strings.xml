@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings added by BoltBoard -->
+<resources>
+    <string name="boltboard_search_emoji_short">Search</string>
+    <string name="boltboard_search_emoji">Search emoji</string>
+    <string name="boltboard_emoji_section_recents">Recent emoji</string>
+    <string name="boltboard_emoji_section_smileys">Smileys &amp; emotions</string>
+    <string name="boltboard_emoji_section_people">People</string>
+    <string name="boltboard_emoji_section_nature">Animals &amp; nature</string>
+    <string name="boltboard_emoji_section_food">Food &amp; drink</string>
+    <string name="boltboard_emoji_section_travel_places">Travel &amp; places</string>
+    <string name="boltboard_emoji_section_activities">Activities</string>
+    <string name="boltboard_emoji_section_objects">Objects</string>
+    <string name="boltboard_emoji_section_symbols">Symbols</string>
+    <string name="boltboard_emoji_section_flags">Flags</string>
+    <string name="boltboard_emoji_section_emoticons">Emoticons</string>
+    <string name="gif">GIF</string>
+    <string name="boltboard_gifs_category">GIFs</string>
+    <string name="boltboard_klipy_key">Klipy API key</string>
+    <string name="boltboard_klipy_key_set">Key saved on this phone</string>
+    <string name="boltboard_klipy_key_not_set">Not set: GIFs won\'t load until you add a key</string>
+    <string name="boltboard_klipy_key_info">BoltBoard gets GIFs from KLIPY. Each user needs their own free API key:\n\n1. Go to partner.klipy.com and sign up\n2. Open "API Keys" and create a key\n3. Paste it here\n\nThe key is stored only on this phone. Free test keys are limited to 100 requests per hour.</string>
+    <string name="boltboard_gif_search_hint">Search KLIPY</string>
+    <string name="boltboard_gif_powered_by">Powered by KLIPY</string>
+    <string name="boltboard_gif_no_key">Add your free KLIPY API key to use GIFs.</string>
+    <string name="boltboard_gif_open_settings">Open settings</string>
+    <string name="boltboard_gif_error">Couldn\'t load GIFs: %s</string>
+    <string name="boltboard_gif_no_results">No GIFs found</string>
+    <!-- voice typing -->
+    <string name="boltboard_voice_listening">Listening…</string>
+    <string name="boltboard_voice_processing">Typing what you said…</string>
+    <string name="boltboard_voice_error">Voice typing problem: %s</string>
+    <string name="boltboard_voice_tap_to_stop">Tap the mic to stop</string>
+    <string name="boltboard_voice_keyboard">⌨ Keyboard</string>
+    <string name="boltboard_voice_setup_title">Voice typing</string>
+    <string name="boltboard_voice_setup_summary">Offline speech model and microphone setup</string>
+    <string name="boltboard_voice_setup_info">BoltBoard types what you say using a speech model that runs entirely on this phone. Your voice is never recorded to storage or sent anywhere.\n\nSetup needs two things: permission to use the microphone, and a one-time download of the speech model (about 105 MB). After that, voice typing works offline.</string>
+    <string name="boltboard_voice_mic_permission">Allow microphone</string>
+    <string name="boltboard_voice_mic_granted">Microphone allowed ✓</string>
+    <string name="boltboard_voice_download">Download speech model (105 MB)</string>
+    <string name="boltboard_voice_downloading">Downloading… %d%%</string>
+    <string name="boltboard_voice_downloaded">Speech model installed ✓</string>
+    <string name="boltboard_voice_delete_model">Remove speech model</string>
+    <string name="boltboard_voice_ready">All set. Go back to any text box and tap the mic.</string>
+    <string name="boltboard_voice_download_failed">Download failed: %s\n\nIf you use GrapheneOS, make sure BoltBoard has the Network permission.</string>
+    <string name="boltboard_voice_credits">Speech recognition: sherpa-onnx (Apache-2.0) and ONNX Runtime (MIT). Speech model: NVIDIA Parakeet TDT-CTC 110M, CC-BY-4.0. Voice detection: Silero VAD (MIT).</string>
+</resources>

@@ -17,6 +17,10 @@ import androidx.core.content.ContextCompat
 import helium314.keyboard.dictionarypack.DictionaryPackConstants
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.emoji.EmojiSearchActivity
+import helium314.keyboard.keyboard.gif.GifSearchActivity
+import android.content.ClipDescription
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
 import helium314.keyboard.latin.dictionary.ExpandableDictionaryUtils
 import helium314.keyboard.latin.dictionary.UserBinaryDictionary
 import helium314.keyboard.latin.dictionary.contacts.ContactsUtils
@@ -63,6 +67,35 @@ class StuffReceiver(latinIME: LatinIME) {
         }
     }
 
+    // BoltBoard: inserts a GIF picked in GifSearchActivity
+    private val gifSearchReceiver: BroadcastReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != GifSearchActivity.GIF_SEARCH_DONE_ACTION) return
+            if (intent.getBooleanExtra(GifSearchActivity.IME_CLOSED_KEY, false)) {
+                latinIME.requestHideSelf(0)
+                return
+            }
+            val uri = intent.getStringExtra(GifSearchActivity.GIF_URI_KEY)?.let { Uri.parse(it) } ?: return
+            insertGif(uri, 0)
+        }
+
+        // wait until the original text field is back in focus (not the search field)
+        private fun insertGif(uri: Uri, attempt: Int) {
+            val editorInfo = latinIME.currentInputEditorInfo
+            if ((editorInfo == null || latinIME.isEmojiSearch) && attempt < 20) {
+                latinIME.mHandler.postDelayed({ insertGif(uri, attempt + 1) }, 50)
+                return
+            }
+            if (editorInfo == null) return
+            val description = ClipDescription("GIF", arrayOf("image/gif"))
+            val info = InputContentInfoCompat(uri, description, null)
+            val accepted = EditorInfoCompat.getContentMimeTypes(editorInfo).any { ClipDescription.compareMimeTypes("image/gif", it) }
+            Log.d(TAG, "inserting gif, commitContent supported: $accepted")
+            if (accepted) latinIME.mInputLogic.mConnection.commitContent(info, editorInfo)
+            else latinIME.clipboardHistoryManager.pasteWithoutChangingClips(info)
+        }
+    }
+
     private var appsReceiver: BroadcastReceiver? = null
     private var foldableObserver: FoldableObserver? = null
     private var personalDictObserver: ContentObserver? = null
@@ -77,6 +110,7 @@ class StuffReceiver(latinIME: LatinIME) {
         ContextCompat.registerReceiver(context, dictionaryChangeReceiver, dictFilter, ContextCompat.RECEIVER_EXPORTED)
 
         ContextCompat.registerReceiver(context, emojiSearchReceiver, IntentFilter(EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(context, gifSearchReceiver, IntentFilter(GifSearchActivity.GIF_SEARCH_DONE_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
             context.registerReceiver(restartAfterDeviceUnlockReceiver, IntentFilter(Intent.ACTION_USER_UNLOCKED))
@@ -95,6 +129,7 @@ class StuffReceiver(latinIME: LatinIME) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
             context.unregisterReceiver(restartAfterDeviceUnlockReceiver)
         context.unregisterReceiver(emojiSearchReceiver)
+        context.unregisterReceiver(gifSearchReceiver)
         unregisterAppsReceiver(context)
         unregisterPersonalDictObserver(context)
         unregisterContactsObserver(context)

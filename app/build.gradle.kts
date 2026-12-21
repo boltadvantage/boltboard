@@ -10,11 +10,11 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "helium314.keyboard"
+        applicationId = "com.boltadvantage.boltboard"
         minSdk = 21
         targetSdk = 37
         versionCode = 4301
-        versionName = "4.3-beta2"
+        versionName = "1.0.0" // BoltBoard (based on HeliBoard 4.3-beta2)
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
@@ -22,8 +22,20 @@ android {
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
 
+    // BoltBoard: release signing key comes from environment variables, never from the repo
+    signingConfigs {
+        val ks = System.getenv("BOLTBOARD_KEYSTORE")
+        if (ks != null) create("release") {
+            storeFile = file(ks)
+            storePassword = System.getenv("BOLTBOARD_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("BOLTBOARD_KEY_ALIAS") ?: "boltboard"
+            keyPassword = System.getenv("BOLTBOARD_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = false
             isDebuggable = false
@@ -66,7 +78,7 @@ android {
             }
             variant.outputs.forEach { output ->
                 if (output is com.android.build.api.variant.impl.VariantOutputImpl) {
-                    output.outputFileName = "HeliBoard_${defaultConfig.versionName}-${variant.buildType}.apk"
+                    output.outputFileName = "BoltBoard_${defaultConfig.versionName}-${variant.buildType}.apk"
                 }
             }
         }
@@ -133,6 +145,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     "debugNoMinifyImplementation"("androidx.compose.ui:ui-tooling")
     implementation("androidx.navigation:navigation-compose:2.9.8")
+    implementation("org.apache.commons:commons-compress:1.27.1") // BoltBoard: unpacking the voice model download
     implementation("sh.calvin.reorderable:reorderable:3.1.0") // for easier re-ordering
     implementation("com.github.skydoves:colorpicker-compose:1.1.3") // for user-defined colors, newer requires minSdk 23
 

@@ -42,9 +42,12 @@ internal class EmojiLayoutParams(res: Resources) {
         emojiKeyboardHeight = emojiListHeight - emojiCategoryPageIdViewHeight - emojiListBottomMargin
     }
 
-    fun setEmojiListProperties(vp: ViewPager2) {
+    /** BoltBoard: extra height so the emoji panel is taller than the letter keyboard, like Gboard */
+    private val extraHeight: Int = extraPanelHeight(res)
+
+    fun setEmojiListProperties(vp: View) {
         val lp = vp.layoutParams as LinearLayout.LayoutParams
-        lp.height = emojiKeyboardHeight
+        lp.height = emojiKeyboardHeight + extraHeight
         lp.bottomMargin = emojiListBottomMargin
         vp.layoutParams = lp
     }
@@ -53,5 +56,12 @@ internal class EmojiLayoutParams(res: Resources) {
         val lp = v.layoutParams as LinearLayout.LayoutParams
         lp.height = emojiCategoryPageIdViewHeight
         v.layoutParams = lp
+    }
+
+    companion object {
+        @JvmStatic
+        fun extraPanelHeight(res: Resources): Int =
+            if (res.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) 0
+            else (ResourceUtils.getSecondaryKeyboardHeight(res, Settings.getValues()) * 0.35f).toInt()
     }
 }

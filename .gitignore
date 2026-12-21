@@ -15,3 +15,10 @@ tools/*.txt
 *.patch
 *.diff
 *.sh
+/out/
+
+# BoltBoard
+!build.sh
+*.jks
+*.keystore
+keystore.properties

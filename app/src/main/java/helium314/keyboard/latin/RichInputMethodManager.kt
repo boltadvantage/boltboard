@@ -54,7 +54,8 @@ class RichInputMethodManager private constructor() {
 
     private var shortcuts = listOf<Shortcut>()
 
-    val isShortcutImeReady get() = shortcuts.isNotEmpty()
+    // BoltBoard: built-in offline voice typing (Android 8+) makes the mic key always usable
+    val isShortcutImeReady get() = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O || shortcuts.isNotEmpty()
 
     fun getEnabledInputMethodSubtypes(imi: InputMethodInfo, allowsImplicitlySelectedSubtypes: Boolean) =
         inputMethodInfoCache.getEnabledInputMethodSubtypeList(imi, allowsImplicitlySelectedSubtypes)

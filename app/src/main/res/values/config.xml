@@ -38,7 +38,7 @@
     <fraction name="config_key_letter_ratio_holo">55%</fraction>
     <fraction name="config_key_letter_ratio_lxx">55%</fraction>
     <fraction name="config_key_large_letter_ratio_holo">65%</fraction>
-    <fraction name="config_key_large_letter_ratio_lxx">90%</fraction>
+    <fraction name="config_key_large_letter_ratio_lxx">62%</fraction><!-- BoltBoard: was 90%; lighter, Gboard-like number pad digits -->
     <fraction name="config_key_label_ratio_holo">34%</fraction>
     <fraction name="config_key_label_ratio_lxx">34%</fraction>
     <fraction name="config_key_hint_letter_ratio_holo">25%</fraction>
@@ -69,9 +69,9 @@
     <dimen name="config_gesture_floating_preview_round_radius">2dp</dimen>
 
     <!-- Emoji keyboard -->
-    <fraction name="config_emoji_keyboard_key_width">12.5%p</fraction>
-    <fraction name="config_emoji_keyboard_row_height">30%p</fraction>
-    <fraction name="config_emoji_keyboard_key_letter_size">78%p</fraction>
+    <fraction name="config_emoji_keyboard_key_width">12.5%p</fraction><!-- 8 per row, same as Gboard -->
+    <fraction name="config_emoji_keyboard_row_height">25%p</fraction><!-- BoltBoard: ~4 visible rows (was 30%) -->
+    <fraction name="config_emoji_keyboard_key_letter_size">70%p</fraction><!-- BoltBoard: Gboard-like size and spacing (was 78%) -->
     <fraction name="config_emoji_keyboard_key_label_size">78%p</fraction>
     <integer name="config_emoji_keyboard_max_recents_key_count">80</integer>
 
