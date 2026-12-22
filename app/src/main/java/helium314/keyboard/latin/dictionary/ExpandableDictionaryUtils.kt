@@ -17,7 +17,7 @@ object ExpandableDictionaryUtils {
     fun initUpToDateDicts(context: Context) {
         val files = context.filesDir.listFiles {
             it.isDirectory && it.name.endsWith(".dict") && !it.name.startsWith(UserHistoryDictionary.NAME)
-        }!!
+        } ?: return // null before first unlock after reboot (direct boot); app restarts on unlock
         val prefs = context.prefs() // SettingsValues not initialized at this point on app start
         if (!prefs.getBoolean(Settings.PREF_USE_CONTACTS, Defaults.PREF_USE_CONTACTS))
             files.forEach { if (it.name.startsWith(ContactsBinaryDictionary.NAME)) it.deleteRecursively() }

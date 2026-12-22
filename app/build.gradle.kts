@@ -13,8 +13,8 @@ android {
         applicationId = "com.boltadvantage.boltboard"
         minSdk = 21
         targetSdk = 37
-        versionCode = 4301
-        versionName = "1.0.0" // BoltBoard (based on HeliBoard 4.3-beta2)
+        versionCode = 4302
+        versionName = "1.0.1" // BoltBoard (based on HeliBoard 4.3-beta2)
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
